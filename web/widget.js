@@ -236,7 +236,9 @@ function updateFreshness(dataAt) {
     el.title = '正在采集…';
     return;
   }
-  if (mins < 10) {
+  // 采集周期是 10 分钟，所以「15 分钟内」算正常——阈值得比采集周期宽，
+  // 否则每一轮都会先变黄再变绿，那个点会一直闪。
+  if (mins < 15) {
     el.title = `最新一条记录在 ${Math.max(0, Math.round(mins))} 分钟前`;
   } else if (mins < 90) {
     el.classList.add('stale');

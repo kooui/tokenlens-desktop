@@ -107,13 +107,44 @@ async function bootServer() {
 }
 
 // ---------------------------------------------------------------- 挂件窗口
+/** 挂件当前所在的显示器。多屏时必须按窗口位置找，不能一律用主屏——
+ *  否则副屏上的挂件点「贴到角落」会直接跳到主屏去。 */
+function currentDisplay() {
+  if (!widget || widget.isDestroyed()) return screen.getPrimaryDisplay();
+  return screen.getDisplayMatching(widget.getBounds());
+}
+
 function cornerPosition(w, h) {
-  const { workArea } = screen.getPrimaryDisplay();
+  const { workArea } = currentDisplay();
   const M = 18;
   return {
     x: Math.round(workArea.x + workArea.width - w - M),
     y: Math.round(workArea.y + M),
   };
+}
+
+/** 松手后如果离屏幕边缘很近，就吸过去。
+ *  阈值必须小于默认边距（18px），否则窗口一创建就被吸到贴着屏幕边：
+ *  初始位置距边 18，阈值 26 时会立刻吸到 0，看起来像"边距丢了"。 */
+const SNAP_PX = 12;
+function maybeSnap() {
+  if (!widget || widget.isDestroyed()) return;
+  const { workArea } = currentDisplay();
+  const [x, y] = widget.getPosition();
+  const [w, h] = widget.getSize();
+  const left = workArea.x;
+  const right = workArea.x + workArea.width;
+  const top = workArea.y;
+  const bottom = workArea.y + workArea.height;
+
+  let nx = x;
+  let ny = y;
+  if (Math.abs(x - left) < SNAP_PX) nx = left;
+  else if (Math.abs(right - (x + w)) < SNAP_PX) nx = right - w;
+  if (Math.abs(y - top) < SNAP_PX) ny = top;
+  else if (Math.abs(bottom - (y + h)) < SNAP_PX) ny = bottom - h;
+
+  if (nx !== x || ny !== y) widget.setPosition(Math.round(nx), Math.round(ny));
 }
 
 function createWidget() {
@@ -171,12 +202,13 @@ function createWidget() {
     }
   });
 
-  // 位置记忆：拖动结束后落盘（move 事件频率很高，必须 debounce）
+  // 位置记忆 + 边缘吸附：拖动停下后落盘（move 事件频率很高，必须 debounce）
   let moveTimer = null;
   widget.on('move', () => {
     clearTimeout(moveTimer);
     moveTimer = setTimeout(() => {
       if (!widget || widget.isDestroyed()) return;
+      maybeSnap();
       const [x, y] = widget.getPosition();
       const [w2, h2] = widget.getSize();
       writePrefs({ x, y, w: w2, h: h2 });
@@ -237,7 +269,7 @@ function toggleWidget() {
 
 function snapTo(corner) {
   if (!widget) return;
-  const { workArea } = screen.getPrimaryDisplay();
+  const { workArea } = currentDisplay();
   const [w, h] = widget.getSize();
   const M = 18;
   const x = corner.includes('left') ? workArea.x + M : workArea.x + workArea.width - w - M;
