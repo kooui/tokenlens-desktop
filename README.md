@@ -1,12 +1,33 @@
 # TokenLens Desktop
 
-**本机 AI 工具的 Token 用量与订阅余量看板。零依赖、零上传、只看本地日志。**
+**一个悬浮在桌面上的 Token 用量挂件。** 常驻屏幕角落，一眼看到今天烧了多少、套餐还剩多少。零上传，只读本机日志。
 
-A local-first dashboard for AI coding tool usage and subscription quota. No npm dependencies, no telemetry, no data leaves your machine unless you explicitly click one button.
+A always-on-top desktop widget for AI tool token usage and subscription quota. Local-first, no telemetry.
 
-![总览](docs/screenshots/dark-overview.png)
+<p align="center">
+  <img src="docs/widget-compact.png" width="300" alt="紧凑态" />
+  <img src="docs/widget-expanded.png" width="300" alt="展开态" />
+</p>
+
+<p align="center">
+  <sub>左：紧凑态，常驻屏幕右上角 ｜ 右：展开态，多档额度一览</sub>
+</p>
 
 ---
+
+## 为什么是挂件，不是又一个 dashboard
+
+网页看板的问题不是不好看，是**你不会打开它**。用量和余量是「瞟一眼」的需求，需要你切窗口、找标签页的数字，等于没有。
+
+所以这个项目的形态是：一块半透明无边框的卡片，钉在屏幕角落，永远浮在所有窗口之上。想细看时双击展开或打开完整看板，不想看了 `Ctrl+Shift+L` 收起，收进托盘不占地方。
+
+- **拖动** —— 按住顶栏随意拖，位置自动记住
+- **置顶** —— 浮在浏览器、IDE、全屏应用之上，不打断你
+- **半透明** —— 托盘菜单里 5 档可调（100% / 92% / 82% / 70% / 55%）
+- **托盘常驻** —— 左键单击显示/隐藏，右键出菜单（贴角、透明度、开机自启、刷新、退出）
+- **全局快捷键** —— `Ctrl+Shift+L`（macOS `Cmd+Shift+L`）随时收放
+- **双击** —— 双击顶栏开完整看板，双击其他地方展开/收起
+- **尺寸自适应** —— 窗口高度由内容决定，改字体或系统缩放都不会截断
 
 ## 它解决什么问题
 
@@ -40,15 +61,26 @@ L2 套餐用量   官方客户端同款的 quota 接口           订阅凭据 �
 
 ### 为什么 L0 是地基，而不是退路
 
-因为**大多数国产工具根本没有额度接口**。WorkBuddy 没有，豆包没有，Qoder 没有，TRAE 没有。想给它们看余量，只有一条路：你自己告诉应用「我这个套餐是 2000 万 token / 月」，应用拿本地实测的用量去减。
+因为**大多数国产工具根本没有额度接口**。WorkBuddy 没有，豆包没有，Qoder 没有，TRAE 没有。想给它们看余量，只有一条路：你自己告诉应用「我这个套餐是 20 亿 token / 月」，应用拿本地实测的用量去减。
 
-这条路的好处是它**对任何工具都成立**，而且不联网、不要凭据。代价是它依赖你填的那个数字准不准——所以界面会同时显示「日均消耗」和「按当前速度还能用多久」，让你自己判断这个进度条可不可信。
+这条路的好处是它**对任何工具都成立**，而且不联网、不要凭据。代价是它依赖你填的那个数字准不准——所以挂件会同时显示「还剩多少」和「按当前速度还能用多久」，让你自己判断这个环可不可信。
 
 单位也是可选的三选一，因为不同套餐的额度单位根本不一样：
 
 - `Token` —— 官方额度按 token 算（Claude、智谱）
 - `调用次数` —— 官方额度按「条数 / 消息数」算（不少国内套餐是这样）
 - `估算花费` —— 官方额度按钱算（按量付费）
+
+### 挂件上显示哪一档？
+
+同时配了多档额度时，环里显示**最该被看见**的那一档：
+
+```
+已超  >  接近上限  >  正常
+      同级里挑最先耗尽的
+```
+
+其余几档在展开态里列出。刻意**不把多档合并成一个总进度**——不同套餐的单位、结算方式、时间窗口都不同，加起来是个没有意义的数字。
 
 ### 用一次官方查询，校准本地额度
 
@@ -73,6 +105,8 @@ L2 探到「5 小时窗口已用 27%」，而本地这 5 小时记了 540 万 to
 
 **「实测」到什么程度，要说清楚**：验证的是端点可达与鉴权路径，**没有**验证成功响应的字段（本机没有这些账号）。所以界面上每张卡都标着「仅验鉴权」，而不是「已支持」。
 
+> 智谱的接口返回 HTTP 200 但 body 是 `{"code":401}`——只看 `res.ok` 会误判成成功。解析层必须查 `code`。
+>
 > 为什么删掉了 SiliconFlow？因为它返回 `410 {"code":20092,"message":"This endpoint is deprecated"}`。查不到数据的接口留在表里只会误导人，直接删掉比留个空壳诚实。
 
 ## 快速开始
@@ -80,37 +114,35 @@ L2 探到「5 小时窗口已用 27%」，而本地这 5 小时记了 540 万 to
 ```bash
 git clone https://github.com/USERNAME/tokenlens-desktop.git
 cd tokenlens-desktop
-node app.mjs
+npm install     # 只装 Electron 一个依赖
+npm start
 ```
 
-就这样。**没有 `npm install`**——这个项目一个依赖都没有，用的全是 Node 内置模块。
-
-浏览器会以一个独立的应用窗口打开（Edge / Chrome / Chromium 的 `--app` 模式，没有地址栏和标签栏）。找不到 Chromium 系浏览器就退到默认浏览器，功能一样。
+挂件会出现在屏幕右上角，托盘里多一个图标。
 
 ```
 Node ≥ 18.17   基础功能
 Node ≥ 22.5    额外支持 node:sqlite（ZCode 这类 SQLite 源）
 ```
 
-常用参数：
+**不想装 Electron？** 采集内核本身零依赖，可以只跑本地服务 + 浏览器：
 
 ```bash
-node app.mjs --no-open        # 只起服务
-node app.mjs --port 7400      # 换端口
-node app.mjs --no-collect     # 跳过启动采集，只看已有数据
-node app.mjs --help
+node app.mjs              # 起服务并用系统浏览器打开完整看板
+node app.mjs --port 7400
+node app.mjs --no-collect # 跳过启动采集，只看已有数据
 ```
 
-## 功能
+## 打安装包
 
-**总览 / 趋势 / 工具与模型**
-四类 token 分开统计（输入 / 输出 / 缓存读 / 缓存写），按 UTC 日历日归档，按消息 ID 去重。曲线、GitHub 式热力图（列=周、行=星期，按真实星期对齐）、环形占比图、多模型多曲线对比，全部本地绘 SVG。
+```bash
+npm run dist    # → dist/TokenLens-0.2.0-portable.exe（105 MB，单文件免安装）
+npm run pack    # 只解包不压缩，方便调试
+```
 
-**余量**
-L0 额度卡片（进度条 + 日均 + 燃尽预测 + 三档状态）、L1/L2 官方查询、校准。没配额度的工具会列出来，点一下就补上。
+图标不是外链图片，是 `tools/make-icons.mjs` 用 zlib 手写 PNG 编码画出来的（`npm run icons` 可重新生成）。为了一个图标引入 sharp 之类的原生模块不划算。
 
-**设置**
-联网总闸（默认关）+ 逐家授权、密钥管理、36 个数据源的登记清单、运行环境。
+> 产物体积基本由 Electron 决定：portable 105 MB，解开后约 357 MB（Chromium + V8 占绝大部分），**你自己写的代码只有 260 KB**。介意体积的话用 `node app.mjs` 的浏览器模式，仓库本身几百 KB。
 
 ## 隐私与安全
 
@@ -120,6 +152,7 @@ L0 额度卡片（进度条 + 日均 + 燃尽预测 + 三档状态）、L1/L2 �
 |---|---|
 | 监听范围 | 只绑 `127.0.0.1`，局域网访问不到 |
 | 跨站防护 | 拒绝 `Sec-Fetch-Site: cross-site`；`Origin` 必须等于本站；一切写操作要求 `X-TokenLens: 1` + JSON（触发预检，跨站发不出来） |
+| 窗口权限 | 挂件渲染进程 `sandbox: true` + `contextIsolation: true` + 无 node 集成，preload 只暴露 4 个方法；禁止开新窗口、禁止导航到外部站点 |
 | 出站默认关 | 装完不点「允许联网」，一个字节都不会发出去。开了还要逐家勾选 |
 | 出站白名单 | 只允许登记表里写死的 host，且必须 https。不做「用户填任意 URL」的通用探测——那等于给本机开一个 SSRF 口子 |
 | 不跟随跳转 | `redirect: 'error'`，防止上游把人带到别的域 |
@@ -144,31 +177,77 @@ L0 额度卡片（进度条 + 日均 + 燃尽预测 + 三档状态）、L1/L2 �
 | Claude Code | `~/.claude/projects/**/*.jsonl` | `input_tokens` 不含缓存读，按 `message.id` 去重 |
 | ZCode (GLM) | `~/.zcode/cli/db/**` 的 `model_usage` 表（只读） | 按 `logical_request_id` 去重，只取 `status='completed'` |
 
-> 缓存读那个减法不是洁癖。`input_tokens` 已经包含 `cache_read_input_tokens` 时，再加一次会让总量虚高近一倍——这是同类项目口径对不上的最常见原因。本项目在本机 57310 / 57310 条记录上验证了 `input + output == total`。
+> **缓存读那个减法不是洁癖。** `input_tokens` 已经包含 `cache_read_input_tokens` 时，再加一次会让总量虚高近一倍——这是同类项目口径对不上的最常见原因。本项目在本机 57310 / 57310 条记录上验证了 `input + output == total`。
 
 没有精确字段的工具（豆包、Qoder、TRAE…）**不估算、不推测**，老老实实留在 `probe` 里等验证。
+
+**归日口径是本地时区。** 早先版本用 UTC 日，结果本地 00:00-08:00 之间「今日」显示的是昨天的账——对一个给人看的工具来说这个偏移毫无意义。现在聚合层用事件的 `ts` 现算本地日，历史数据不需要重采也会自动跟随。
 
 ## 已验证 / 未验证
 
 写清楚这个，比写一堆功能列表有用。
 
 **已验证**
-- 采集与聚合：本机 7.7 亿 token / 3.9 万请求跑通
-- 本地额度推算：窗口切分、减法、百分比、燃尽预测、校准（`tests/smoke.mjs` 覆盖 43 项断言）
+- 采集与聚合：本机 78 亿 token / 3.9 万请求跑通
+- 挂件窗口：透明无边框 + 置顶 + 内容驱动尺寸（渲染层上报 324×285，窗口实际 324×285）
+- 本地额度推算：窗口切分、减法、百分比、燃尽预测、焦点优先级、校准
 - 安全边界：白名单、https、跨站拦截、密钥脱敏、`0600` 权限
 - 六个官方端点的可达性与鉴权路径（用无效凭据实测，见上表）
 - 出站链路端到端：假 Key 打 DeepSeek 拿到真实 401，错误解析正常
+- `tests/smoke.mjs` 覆盖 **62 项**离线断言，全通过
 
 **未验证**
 - 六个接口的**成功响应**字段——需要有效账号才能验
-- Windows 以外的窗口启动（macOS / Linux 走 `open` / `xdg-open` 分支，逻辑写了但没在真机跑过）
+- macOS / Linux 上的窗口行为（代码里没有平台分支，但只在 Windows 11 真机跑过）
 - 除 WorkBuddy / Claude Code / ZCode 之外的 33 个数据源
+- 打包出来的 portable exe 在**没有 Node 的机器**上的表现
 
 不确定的地方宁可标出来，也不假装支持。
 
 ```bash
 npm run check     # 离线自检，全程不联网
 ```
+
+## 常见问题
+
+**`npm start` 之后没有窗口，进程还退出了？**
+
+先看环境里有没有 `ELECTRON_RUN_AS_NODE=1`。这个变量会让 electron.exe 退化成纯 Node 运行，完全不创建 GUI，报错还是 `Cannot read properties of undefined (reading 'whenReady')` 这种看不懂的。它通常由外层 Electron 应用（VS Code、某些 IDE 的集成终端、AI 工具的工作区终端）注入。
+
+```bash
+# Windows PowerShell
+$env:ELECTRON_RUN_AS_NODE = ""
+# bash / zsh
+unset ELECTRON_RUN_AS_NODE
+```
+
+**挂件跑到屏幕外了 / 找不到了？**
+
+托盘图标右键 →「贴到屏幕角落」，四个角随便挑。
+
+**为什么不用 Tauri？体积能小到 5MB**
+
+可以，但要装 Rust 工具链，`git clone` 完不能直接跑。这里的取舍是：**clone 就能跑**比省 100MB 更重要，而且 Electron 的透明窗口 + 置顶 + 托盘在三个平台上行为一致，Tauri 的透明窗口各平台差异要大得多。
+
+**Claude Code 的令牌过期了怎么办？**
+
+回 Claude Code 里跑任意一条命令即可刷新。本应用**故意不替你刷新**——refresh 会轮换令牌，弄坏了你的登录态更麻烦。
+
+**为什么 Claude 的接口老 429？**
+
+那个端点限流很严。应用不会自动重试，等几分钟再点。
+
+**多个工具的额度能合并吗？**
+
+不能。不同套餐的额度单位、结算方式、时间窗口都不同，加在一起是没有意义的数字。所以每张卡都是独立的。
+
+**挂件会不会很吃内存？**
+
+本机实测四个进程合计约 450MB（主进程 240 + 渲染 100 + GPU 80 + utility 30），这是 Electron 的基线，跟挂件里画了什么关系不大。采集每 10 分钟一次，挂件每 30 秒拉一次几 KB 的摘要。觉得占资源就 `Ctrl+Shift+L` 收起——窗口隐藏后渲染进程会被系统降频。
+
+**数据会不会被读走？**
+
+读走的前提是发出去。出站默认关、白名单写死、只发给你自己那家厂商。你可以断网用 L0。
 
 ## 加一家新厂商
 
@@ -196,21 +275,18 @@ npm run check     # 离线自检，全程不联网
 
 白名单会自动包含它的 host。**不要**为了「支持任意 URL」去改 `ALLOWED_HOSTS` 的逻辑。
 
-## 与其他工具的关系
-
-- 这个仓库是**独立应用**，不依赖任何 Skill / 插件。
-- 它和 [TokenLens Skill](../) 共用同一个事件库 `~/.tokenlens`，先跑过哪个都行，靠 `dedupe_key` 去重，不会互相重复计数。
-- 牌价在 `references/pricing.json`，币种随文件里的 `_currency`。查不到单价的模型只报 token 数、标「暂无定价」，**不硬算钱**。
-
 ## 目录结构
 
 ```
-app.mjs                 入口：起服务 + 开窗口
+electron/
+  main.cjs              主进程：挂件窗口 / 托盘 / 全局快捷键 / IPC
+  preload.cjs           contextBridge 暴露 4 个方法，仅此而已
 src/
   server.mjs            本地 HTTP 服务（路由 + 跨站闸门 + CSP）
+  widget.mjs            挂件摘要（今日 / 速率曲线 / 焦点额度）
   store.mjs             配置与凭据（config.json / secrets.json 分离）
-  launch.mjs            跨平台「应用窗口」启动
-  core/                 采集内核（与 Skill 同源）
+  launch.mjs            无 Electron 时的浏览器启动
+  core/                 采集内核（与 Skill 同源，零依赖）
     registry.mjs        36 个数据源登记表
     adapters.mjs        各工具的解析器
     collect.mjs         增量采集（tail / snapshot / sqlite）
@@ -221,28 +297,25 @@ src/
     http.mjs            唯一出站通道（白名单 / 超时 / 脱敏）
     local.mjs           L0 本地推算 + 校准
     index.mjs           编排
-web/                    前端（原生 JS，无框架无构建）
+web/
+  index.html app.js app.css        完整看板
+  widget.html widget.js widget.css 悬浮挂件
+assets/                 图标（由 tools/make-icons.mjs 生成）
+tools/
+  make-icons.mjs        手写 PNG 编码画图标
+  shot.cjs              挂件截图（开发用）
 references/pricing.json 牌价
 tests/smoke.mjs         离线自检
 docs/配额接口.md         各家额度接口调研笔记
 ```
 
-## 常见问题
+**入口为什么是 `main.cjs` 而不是 `.mjs`？** Electron 的 API 是 CJS 内置模块，在 ESM 入口里 `import 'electron'` 或 `createRequire()('electron')` 拿到的都是 npm 包导出的**字符串**（electron.exe 的路径），完全拿不到 `app` / `BrowserWindow`。已实测，所以入口固定 CJS，业务模块保持 ESM 用 `await import()` 加载。
 
-**为什么要开浏览器窗口，不打包成 Electron？**
-Electron 要 120MB+ 和一套构建链。用系统已有的 Chromium `--app` 模式，装完就有窗口，仓库只有几百 KB。
+## 与其他工具的关系
 
-**Claude Code 的令牌过期了怎么办？**
-回 Claude Code 里跑任意一条命令即可刷新。本应用**故意不替你刷新**——refresh 会轮换令牌，弄坏了你的登录态更麻烦。
-
-**为什么 Claude 的接口老 429？**
-那个端点限流很严。应用不会自动重试，等几分钟再点。
-
-**多个工具的额度能合并吗？**
-不能。不同套餐的额度单位、结算方式、时间窗口都不同，加在一起是没有意义的数字。所以每张卡都是独立的。
-
-**数据会不会被读走？**
-读走的前提是发出去。出站默认关、白名单写死、只发给你自己那家厂商。你可以断网用 L0。
+- 这个仓库是**独立应用**，不依赖任何 Skill / 插件。
+- 它和 TokenLens Skill 共用同一个事件库 `~/.tokenlens`，先跑过哪个都行，靠 `dedupe_key` 去重，不会互相重复计数。
+- 牌价在 `references/pricing.json`，币种随文件里的 `_currency`。查不到单价的模型只报 token 数、标「暂无定价」，**不硬算钱**。
 
 ## License
 

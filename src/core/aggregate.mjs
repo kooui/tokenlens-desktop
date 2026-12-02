@@ -4,7 +4,7 @@
 // 口径：total_only（会话级总量）计入总 Token 与趋势，但不参与费用、四类分账、缓存命中率。
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { readEvents, ensureDirs, STATE_OUT } from './schema.mjs';
+import { readEvents, ensureDirs, STATE_OUT, localDate } from './schema.mjs';
 import { loadPrices, loadCurrency, costOf } from './pricing.mjs';
 
 const KEEP_DAYS = 90;
@@ -12,18 +12,22 @@ const KEEP_DAYS = 90;
 export function aggregate() {
   ensureDirs();
   const events = readEvents();
-  const cutoff = new Date(Date.now() - KEEP_DAYS * 86400_000).toISOString().slice(0, 10);
+  // 用 ts 现算本地日，而不是读 e.date：既统一了口径，又让历史数据自动跟随，
+  // 不需要因为「UTC 日 → 本地日」的修正去重采日志。
+  const cutoffTs = Math.floor((Date.now() - KEEP_DAYS * 86400_000) / 1000);
   const map = new Map();
   const sources = new Set();
   const totalOnlySources = new Set();
 
   for (const e of events) {
-    if (e.date < cutoff) continue;
+    const ts = e.ts || 0;
+    if (ts < cutoffTs) continue;
     sources.add(e.tool);
     if (e.precision === 'total_only') totalOnlySources.add(e.tool);
-    const k = `${e.date}|${e.tool}|${e.model}`;
+    const date = localDate(ts * 1000);
+    const k = `${date}|${e.tool}|${e.model}`;
     const r = map.get(k) || {
-      date: e.date, tool: e.tool, model: e.model,
+      date, tool: e.tool, model: e.model,
       input: 0, output: 0, cache_read: 0, cache_write: 0,
       opaque_total: 0, requests: 0, precisions: new Set(),
     };

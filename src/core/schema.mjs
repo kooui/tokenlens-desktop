@@ -24,7 +24,20 @@ export function ensureDirs() {
   fs.mkdirSync(OUTPUT_DIR, { recursive: true });
 }
 
-export const utcDate = (ts) => new Date(ts).toISOString().slice(0, 10);
+// 归日口径：本地时区。
+//
+// 早先用的是 UTC 日（toISOString），结果本地 00:00-08:00 之间「今日」显示的是
+// 昨天的账——对一个给人看的工具来说，这个偏移毫无意义且非常容易误读。
+// 整个项目统一按本地日归集：aggregate 用 ts 重算日期，不依赖已落盘的 date 字段，
+// 所以历史 events.jsonl 不需要重采也不会口径不一致。
+export const localDate = (ts) => {
+  const d = new Date(ts);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+};
+
+// 兼容旧名字（外部脚本可能还在用），语义已是本地日
+export const utcDate = localDate;
 
 // 四类 token 分开记：input(未缓存) / output / cache_read / cache_write
 // 不把缓存命中按 input 价计算，否则费用会虚高数倍。

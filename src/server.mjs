@@ -20,6 +20,7 @@ import * as store from './store.mjs';
 import { listProviders, runProbe, snapshot, calibrateFor } from './quota/index.mjs';
 import { SPECS } from './core/registry.mjs';
 import { HOME } from './core/schema.mjs';
+import { buildWidget } from './widget.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB = path.join(ROOT, 'web');
@@ -185,6 +186,18 @@ export function start({ port = 7331, onListen = () => {} } = {}) {
         const state = buildState();
         const events = readEvents();
         return send(res, 200, { ok: true, quota: snapshot(events, state.prices) });
+      }
+
+      // 挂件专用：一个几 KB 的摘要。挂件 30 秒轮询一次，不能让它去拉 /api/state
+      // 那种按 (date,tool,model) 展开的全量数据。
+      if (req.method === 'GET' && route === '/api/widget') {
+        const state = buildState();
+        const events = readEvents();
+        return send(res, 200, {
+          ok: true,
+          refreshing,
+          widget: buildWidget({ events, state, config: store.readConfig() }),
+        });
       }
 
       if (req.method === 'GET' && route === '/api/providers') {

@@ -74,6 +74,61 @@ ok('亿级缩写', local.humanEta(200) === '约 8.3 天', local.humanEta(200));
 ok('小时级', local.humanEta(5) === '约 5 小时', local.humanEta(5));
 
 // ─────────────────────────────
+// 1.5 挂件摘要（纯函数，不启服务）
+// ─────────────────────────────
+section('挂件数据');
+const wmod = await import('../src/widget.mjs');
+
+// 本地归日：断言「归到 0 点」而不是断言某个具体日期，这样在任何时区跑都成立
+const dayStart = wmod.localDayStart(now);
+const ds = new Date(dayStart);
+ok('localDayStart 归到本地 0 点', ds.getHours() === 0 && ds.getMinutes() === 0 && ds.getSeconds() === 0);
+
+// 2 小时窗口 / 5 分钟一桶 = 24 点。3 小时前和 8 小时前的事件必须落在窗口外
+const rs = wmod.rateSeries(events, { now, windowMin: 120, bucketMin: 5 });
+ok('曲线点数恒为 24', rs.series.length === 24, String(rs.series.length));
+ok('窗口外的事件不计入曲线', rs.total === 9000, `实际 ${rs.total}（应为 1 小时前的 2000 + 7000）`);
+ok('max 不为 0（分母不会除零）', rs.max >= 1);
+
+// 焦点额度：已超 > 接近上限 > 正常
+const wcfg = {
+  plans: [
+    { id: 'ok-one', label: '正常', tool: 'claude-code', unit: 'tokens', window: 'session5h', limit: 30000 },
+    { id: 'warn-one', label: '接近', tool: 'claude-code', unit: 'tokens', window: 'session5h', limit: 3400, alert_at: 80 },
+    { id: 'over-one', label: '已超', tool: 'claude-code', unit: 'tokens', window: 'session5h', limit: 1000 },
+  ],
+};
+const wd = wmod.buildWidget({ events, state: { prices: {}, currency: 'CNY' }, config: wcfg, now });
+ok('focus 优先选「已超」', wd.focus && wd.focus.id === 'over-one', wd.focus && wd.focus.id);
+ok('三档额度全部返回', wd.plans.length === 3);
+ok('已超时 remaining 夹到 0', wd.focus.remaining === 0, String(wd.focus.remaining));
+
+const wdWarn = wmod.buildWidget({
+  events, state: {}, config: { plans: wcfg.plans.slice(0, 2) }, now,
+});
+ok('没有已超时优先选「接近上限」', wdWarn.focus.id === 'warn-one', wdWarn.focus.id);
+
+const wdEmpty = wmod.buildWidget({ events, state: {}, config: { plans: [] }, now });
+ok('没有额度时 focus 为 null', wdEmpty.focus === null);
+ok('没有额度时今日统计仍然给出', wdEmpty.today.tokens > 0, String(wdEmpty.today.tokens));
+ok('未配置牌价时 cost 为 null（不假装 0 元）', wdEmpty.today.cost === null);
+
+// 今日口径：必须和「近 5 小时」用同一套本地日/滚动窗口，不能一个 UTC 一个本地。
+// 用「25 小时前」而不是「8 小时前」来测跨日——25>24，无论处于哪个时区都必然落在
+// 前一个本地日；8 小时前是否跨日取决于时区（测试基准时刻本地是 20:00，8 小时前当天）。
+const eventsCross = [
+  ...events,
+  { tool: 'claude-code', model: 'claude-sonnet-4', ts: Math.floor((now - 25 * H) / 1000), input: 50000, output: 0, cache_read: 0, cache_write: 0, requests: 1, precision: 'split' },
+];
+const wdToday = wmod.buildWidget({ events: eventsCross, state: {}, config: {}, now });
+ok('今日 date 是 YYYY-MM-DD', /^\d{4}-\d{2}-\d{2}$/.test(wdToday.today.date), wdToday.today.date);
+ok('跨本地日的事件不计入今日',
+  wdToday.today.tokens === 109999, `${wdToday.today.tokens}（应为 1000+2000+99999+7000，不含 25 小时前的 50000）`);
+ok('近 5 小时窗口不受跨日事件影响',
+  wmod.buildWidget({ events: eventsCross, state: {}, config: {}, now }).last5h.tokens === 3000 + 7000,
+  String(wdToday.last5h.tokens));
+
+// ─────────────────────────────
 // 2. 出站闸门（全部断言「被拦」）
 // ─────────────────────────────
 section('出站闸门');
@@ -144,6 +199,18 @@ ok('/api/state 正常', st.status === 200 && Array.isArray(st.body.state.rows));
 const q = await get('/api/quota');
 ok('/api/quota 正常', q.status === 200 && Array.isArray(q.body.quota.plans));
 ok('coverage 字段存在', typeof q.body.quota.coverage.ready === 'number');
+
+// 挂件接口
+const wg = await get('/api/widget');
+ok('/api/widget 正常', wg.status === 200 && wg.body.ok === true);
+const W = wg.body.widget || {};
+ok('挂件含 today / rate / tools / plans 四块',
+  !!W.today && !!W.rate && Array.isArray(W.tools) && Array.isArray(W.plans));
+ok('挂件曲线 24 点', W.rate && W.rate.series.length === 24, String(W.rate && W.rate.series.length));
+ok('挂件不泄露任何密钥', !JSON.stringify(wg.body).includes('sk-'));
+const wCss = await fetch(base + '/widget.css');
+const wJs = await fetch(base + '/widget.js');
+ok('挂件样式与脚本可访问', wCss.status === 200 && wJs.status === 200);
 
 // 跨站防护
 const csrf = await post('/api/plans', { plans: [] }, { Origin: 'https://evil.example.com' });
