@@ -41,11 +41,14 @@ let server = null;
 let port = 0;
 let quitting = false;
 let serverMod = null;   // 缓存的 ESM 业务模块
+let currentMode = 'card'; // 'card' | 'bar'，由渲染进程通过 win:size 告知
 
 // 挂件初始尺寸。只是「别闪一下」的起点——真实尺寸由渲染进程量完内容后校准，
 // 所以改 CSS 不需要同步改这里。
 const WIDGET_W = 324;
 const COMPACT_H = 312;
+const BAR_H = 36;       // 状态栏形态的初始高度（24 内容 + 上下各 6 边距）
+const BAR_GUESS_W = 500; // 状态栏宽度要等渲染层量，先给个估计值避免首次跳动
 
 /** 懒加载 ESM 业务模块（server.mjs 及其依赖全是 ESM） */
 async function loadServer() {
@@ -147,13 +150,35 @@ function maybeSnap() {
   if (nx !== x || ny !== y) widget.setPosition(Math.round(nx), Math.round(ny));
 }
 
+/** 状态栏形态的落点：水平居中、贴屏幕顶边（workArea 已经扣掉任务栏）。
+ *  用户拖动过就尊重记下来的 x，否则跟随屏幕宽度居中。 */
+function barPosition(w, h) {
+  const { workArea } = currentDisplay();
+  const saved = readPrefs().barX;
+  const centered = Math.round(workArea.x + (workArea.width - w) / 2);
+  const x = typeof saved === 'number' ? saved : centered;
+  const y = Math.round(workArea.y + 4);
+  return { x: Math.max(workArea.x, Math.min(x, workArea.x + workArea.width - w)), y };
+}
+
+/** 回到卡片形态：优先用上次记下的角落位置，没有就回右上角 */
+function cardPosition(w, h) {
+  const p = readPrefs();
+  const cp = p.cardPos;
+  if (cp && typeof cp.x === 'number' && typeof cp.y === 'number') {
+    return { x: cp.x, y: cp.y };
+  }
+  return cornerPosition(w, h);
+}
+
 function createWidget() {
   const prefs = readPrefs();
-  const w = prefs.w || WIDGET_W;
-  const h = prefs.h || COMPACT_H;
-  const pos = prefs.x != null && prefs.y != null
-    ? { x: prefs.x, y: prefs.y }
-    : cornerPosition(w, h);
+  // 上次退出时是状态栏形态，就直接按状态栏开，避免先出现在角落再跳到顶部
+  const startBar = prefs.mode === 'bar';
+  currentMode = startBar ? 'bar' : 'card';
+  const w = startBar ? (prefs.barW || BAR_GUESS_W) : (prefs.w || WIDGET_W);
+  const h = startBar ? BAR_H : (prefs.h || COMPACT_H);
+  const pos = startBar ? barPosition(w, h) : cardPosition(w, h);
 
   widget = new BrowserWindow({
     width: w,
@@ -188,7 +213,10 @@ function createWidget() {
   widget.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   if (prefs.opacity) widget.setOpacity(prefs.opacity);
 
-  widget.loadURL(`http://127.0.0.1:${port}/widget.html`);
+  // 形态通过 URL 参数下发：渲染层的 localStorage 是它自己的记忆，
+  // 但「这次该用什么形态」必须由主进程说了算（它要靠这个决定窗口初始尺寸和落点）。
+  // 两处各存一份、谁也不服谁，就会出现「设了状态栏却还是卡片」。
+  widget.loadURL(`http://127.0.0.1:${port}/widget.html?mode=${currentMode}`);
 
   widget.once('ready-to-show', () => {
     widget.showInactive(); // 不抢焦点，避免打断正在打字的用户
@@ -208,10 +236,18 @@ function createWidget() {
     clearTimeout(moveTimer);
     moveTimer = setTimeout(() => {
       if (!widget || widget.isDestroyed()) return;
-      maybeSnap();
-      const [x, y] = widget.getPosition();
-      const [w2, h2] = widget.getSize();
-      writePrefs({ x, y, w: w2, h: h2 });
+      if (currentMode === 'bar') {
+        // 状态栏只记水平位置；纵向由 barPosition 固定在贴顶，
+        // 边缘吸附在这里没有意义（它本来就贴边了）
+        const [x] = widget.getPosition();
+        const [w2] = widget.getSize();
+        writePrefs({ barX: x, barW: w2, mode: 'bar' });
+      } else {
+        maybeSnap();
+        const [x, y] = widget.getPosition();
+        const [w2, h2] = widget.getSize();
+        writePrefs({ x, y, w: w2, h: h2, cardPos: { x, y }, mode: 'card' });
+      }
     }, 400);
   });
 
@@ -267,6 +303,17 @@ function toggleWidget() {
   }
 }
 
+/** 切换形态：布局在渲染层，主进程只负责转达，尺寸和落点等它回报 win:size */
+function setWidgetMode(mode) {
+  if (!widget || widget.isDestroyed()) {
+    writePrefs({ mode });
+    return createWidget();
+  }
+  writePrefs({ mode });
+  widget.webContents.send('set-mode', mode);
+  if (!widget.isVisible()) widget.showInactive();
+}
+
 function snapTo(corner) {
   if (!widget) return;
   const { workArea } = currentDisplay();
@@ -291,7 +338,23 @@ function buildTrayMenu() {
     },
     { label: '打开完整看板', click: openDashboard },
     {
-      label: '立即重新采集',
+      label: '形态',
+      submenu: [
+        {
+          label: '贴边小卡片',
+          type: 'radio',
+          checked: currentMode !== 'bar',
+          click: () => setWidgetMode('card'),
+        },
+        {
+          label: '顶部状态栏',
+          type: 'radio',
+          checked: currentMode === 'bar',
+          click: () => setWidgetMode('bar'),
+        },
+      ],
+    },
+    { label: '立即重新采集',
       click: async () => {
         try {
           const { refresh } = await loadServer();
@@ -359,16 +422,44 @@ function createTray() {
 // ---------------------------------------------------------------- IPC
 ipcMain.on('win:size', (_e, msg) => {
   if (!widget || widget.isDestroyed()) return;
+  const mode = msg && msg.mode === 'bar' ? 'bar' : 'card';
   const w = msg && msg.w;
   const h = msg && msg.h;
-  // 夹住尺寸，防止渲染进程报一个离谱的值把窗口撑爆
-  const nw = Math.min(520, Math.max(220, Math.round(Number(w) || WIDGET_W)));
-  const nh = Math.min(720, Math.max(80, Math.round(Number(h) || COMPACT_H)));
+  // 夹住尺寸，防止渲染进程报一个离谱的值把窗口撑爆。
+  // 宽度上限给到 1400：状态栏形态在宽屏上会到 600 以上。
+  const nw = Math.min(1400, Math.max(200, Math.round(Number(w) || WIDGET_W)));
+  const nh = Math.min(720, Math.max(28, Math.round(Number(h) || COMPACT_H)));
+
   const [cw, ch] = widget.getSize();
-  if (Math.abs(cw - nw) < 1 && Math.abs(ch - nh) < 1) return; // 已是目标尺寸，避免无谓的 resize 循环
-  widget.setContentSize(nw, nh, false);
-  const [x, y] = widget.getPosition();
-  writePrefs({ x, y, w: nw, h: nh });
+  const sizeChanged = Math.abs(cw - nw) > 0 || Math.abs(ch - nh) > 0;
+  const modeChanged = mode !== currentMode;
+
+  // 切到状态栏之前先把卡片位置存下来，切回来时才能回原位
+  if (mode === 'bar' && currentMode === 'card') {
+    const b = widget.getBounds();
+    writePrefs({ cardPos: { x: b.x, y: b.y }, mode: 'bar' });
+  } else if (mode === 'card' && currentMode === 'bar') {
+    writePrefs({ mode: 'card' });
+  }
+
+  if (sizeChanged) widget.setContentSize(nw, nh, false);
+
+  if (mode === 'bar') {
+    // 宽度变化时要重新居中（否则从卡片切过来会停在原 x 上，偏一边）
+    if (modeChanged || sizeChanged) {
+      const p = barPosition(nw, nh);
+      widget.setPosition(p.x, p.y);
+    }
+    writePrefs({ barW: nw });
+  } else {
+    if (modeChanged) {
+      const p = cardPosition(nw, nh);
+      widget.setPosition(p.x, p.y);
+    }
+    writePrefs({ w: nw, h: nh });
+  }
+
+  currentMode = mode;
 });
 
 ipcMain.handle('app:info', () => ({
@@ -421,6 +512,16 @@ app.whenReady().then(async () => {
 
   createWidget();
   createTray();
+
+  // 分辨率或缩放变了，之前记下的 barX 可能已经跑出屏幕边缘，清掉让它重新居中
+  screen.on('display-metrics-changed', () => {
+    writePrefs({ barX: null });
+    if (currentMode === 'bar' && widget && !widget.isDestroyed()) {
+      const [w, h] = widget.getSize();
+      const p = barPosition(w, h);
+      widget.setPosition(p.x, p.y);
+    }
+  });
 
   globalShortcut.register('CommandOrControl+Shift+L', toggleWidget);
 

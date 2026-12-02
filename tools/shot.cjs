@@ -11,8 +11,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.resolve(__dirname, '..');
-const EXPANDED = process.argv.includes('--expanded');
-const OUT = path.join(ROOT, 'docs', EXPANDED ? 'widget-expanded.png' : 'widget-compact.png');
+const BAR = process.argv.includes('--bar');
+const EXPANDED = process.argv.includes('--expanded') && !BAR;
+const NAME = BAR ? 'widget-bar' : EXPANDED ? 'widget-expanded' : 'widget-compact';
+const OUT = path.join(ROOT, 'docs', `${NAME}.png`);
 const PORT = 7599;
 
 app.whenReady().then(async () => {
@@ -49,9 +51,13 @@ app.whenReady().then(async () => {
   });
 
   await win.loadURL(`http://127.0.0.1:${PORT}/widget.html`);
-  // 挂件会把展开状态记在 localStorage 里。截图前必须先钉死成「收起」，
-  // 否则上一次运行留下的 expanded=1 会让两次截图的状态对调。
-  await win.webContents.executeJavaScript(`localStorage.setItem('tl.expanded','0')`);
+  // 挂件会把形态记在 localStorage 里。截图前必须先钉死形态，
+  // 否则上一次运行留下的状态会让两次截图的状态对调。
+  await win.webContents.executeJavaScript(
+    `localStorage.setItem('tl.mode','${BAR ? 'bar' : 'compact'}');` +
+    `localStorage.setItem('tl.lastCard','compact');` +
+    `localStorage.setItem('tl.expanded','0')`,
+  );
   await win.webContents.reload();
   win.showInactive();
   await new Promise((r) => setTimeout(r, 2600)); // 等首次取数 + 尺寸回填

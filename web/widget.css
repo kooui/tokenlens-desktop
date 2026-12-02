@@ -23,6 +23,10 @@
 
 * { box-sizing: border-box; }
 
+/* .bar-view 设了 display:flex，会盖掉 [hidden] 的 UA 样式（UA 优先级最低），
+   必须显式压住，否则切换形态时两个视图会同时显示。 */
+[hidden] { display: none !important; }
+
 html, body {
   margin: 0;
   background: transparent;
@@ -56,6 +60,28 @@ body {
   overflow: hidden;
   position: relative;
 }
+
+/* ─────────────────────────── 形态切换 ───────────────────────────
+ * 两个视图是同一份数据的两种排布，不是两套数据。
+ * 卡片模式宽度写死 300；状态栏模式改成 auto，宽度由内容撑开，
+ * 主进程拿到宽度后负责水平居中和贴顶。 */
+.shell.card-mode { width: 300px; }
+.shell.bar-mode {
+  /* 必须 max-content：block 元素的 width:auto 只是撑满父容器（body），
+     而 body 宽度又等于当前窗口宽度，会形成「窗口多宽它就多宽」的死循环，
+     状态栏永远长不开。max-content 让宽度由内容决定，再由 JS 把结果报给主进程。 */
+  width: max-content;
+  border-radius: 13px;
+  /* 状态栏很矮，不留大投影，改用贴边的细阴影 */
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 4px 14px -4px rgba(0, 0, 0, 0.55);
+}
+.shell.bar-mode .card-view { display: none; }
+.shell.card-mode .bar-view { display: none; }
+
+/* 状态栏模式下窗口很矮，四周留的阴影空间也要收 */
+body.bar-mode { padding: 6px; }
 
 /* ------------------------------------------------------------------ 顶栏 */
 .hd {
@@ -268,6 +294,9 @@ body {
   overflow: hidden;
 }
 .tool-fill {
+  /* 必须显式 block：<i> 默认是行内元素，行内元素上的 width 不生效，
+     结果是整条只剩父容器的暗色底槽，肉眼看像"进度条没画出来"。 */
+  display: block;
   height: 100%;
   border-radius: 2px;
   transition: width .45s cubic-bezier(.4, 0, .2, 1);
@@ -301,18 +330,21 @@ body {
 .allplans { margin-top: 7px; display: flex; flex-direction: column; gap: 6px; }
 .ap-row { display: flex; align-items: center; gap: 6px; }
 .ap-lab {
-  flex: 1;
+  /* 固定宽度而不是 flex:1：这样多档额度的进度条左边界一致，
+     不会因为标签长短不一而参差 */
+  width: 104px;
+  flex: 0 0 auto;
   font-size: 10px;
   color: var(--dim);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 .ap-bar {
-  width: 82px; height: 3.5px; border-radius: 2px;
+  flex: 1;
+  height: 3.5px; border-radius: 2px;
   background: rgba(255, 255, 255, 0.07);
   overflow: hidden;
-  flex: 0 0 auto;
 }
-.ap-fill { height: 100%; border-radius: 2px; transition: width .4s ease; }
+.ap-fill { display: block; height: 100%; border-radius: 2px; transition: width .4s ease; }
 .ap-pct {
   width: 34px; text-align: right;
   font-size: 9.5px;
@@ -351,3 +383,129 @@ body {
   box-shadow: 0 6px 18px -6px rgba(0, 0, 0, .7);
 }
 .toast.on { opacity: 1; transform: translate(-50%, 0); }
+
+/* ══════════════════════════ 顶部状态栏形态 ══════════════════════════
+ * 一条 24px 高的横向带子。信息顺序和卡片一致（今日 → 速率 → 余量 → 工具），
+ * 只是从纵向堆叠改成横向排队，靠 gap 和 1px 竖线分组。
+ * 整条可拖动，右侧按钮 no-drag。 */
+.bar-view {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 24px;
+  padding: 0 5px 0 12px;
+  white-space: nowrap;
+  -webkit-app-region: drag;
+}
+.bar-view .acts { -webkit-app-region: no-drag; gap: 0; }
+
+.b-mark { display: flex; color: var(--acc); opacity: .95; flex: 0 0 auto; }
+.bar-view .live { margin-left: -2px; }
+
+/* 今日用量：这块是主角，字号给到 13px */
+.b-tok {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  flex: 0 0 auto;
+}
+.b-tok b {
+  font-size: 13px;
+  font-weight: 620;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: #f2f7fb;
+}
+.b-tok i {
+  font-size: 9.5px;
+  font-style: normal;
+  color: var(--dim);
+  position: relative;
+  top: -0.5px;   /* 小字号按基线对齐会显得往下掉，微抬半像素 */
+}
+
+.b-cost {
+  font-size: 10.5px;
+  color: #8fae9f;  /* 比曲线和环更内敛，避免三处同时抢注意力 */
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.b-div {
+  width: 1px;
+  height: 11px;
+  background: var(--line);
+  flex: 0 0 auto;
+}
+
+.b-spark { width: 56px; height: 18px; flex: 0 0 auto; display: block; }
+.b-rate {
+  font-size: 10px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+
+.b-ring { width: 20px; height: 20px; display: block; flex: 0 0 auto; }
+.b-ring svg { width: 20px; height: 20px; display: block; }
+/* .rbg / .rfg 的 stroke-width 是给 76px 大环写的，这里必须改回细线 */
+.b-ring .rbg { fill: none; stroke: rgba(255, 255, 255, 0.1); stroke-width: 2.7; }
+.b-ring .rfg {
+  fill: none;
+  stroke: var(--acc);
+  stroke-width: 2.7;
+  stroke-linecap: round;
+  transition: stroke-dasharray .45s cubic-bezier(.4, 0, .2, 1), stroke .3s;
+}
+.b-ring.ok .rfg { stroke: var(--acc); }
+.b-ring.warn .rfg { stroke: var(--warn); }
+.b-ring.over .rfg { stroke: var(--over); }
+
+.b-pct {
+  font-size: 10.5px;
+  font-weight: 560;
+  font-variant-numeric: tabular-nums;
+  color: #d6e3ed;
+  flex: 0 0 auto;
+  min-width: 26px;
+}
+
+/* 额度名称：状态栏里只给几眼能读完的长度，全名在环的 title 里 */
+.b-plan {
+  font-size: 9.5px;
+  color: var(--dim2);
+  max-width: 54px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 0 0 auto;
+  margin-left: -4px;
+}
+
+/* 工具分布压成一条分段色带。单工具时它就是一条纯色，信息量有限，
+   所以做得细一点、短一点，不要比旁边的曲线更抢眼；多工具时色段自然拉开对比。 */
+.b-stack {
+  display: flex;
+  gap: 1.5px;
+  width: 40px;
+  height: 4px;
+  flex: 0 0 auto;
+}
+.b-stack i {
+  display: block;
+  height: 100%;
+  border-radius: 1.5px;
+  min-width: 2.5px;
+  transition: width .45s cubic-bezier(.4, 0, .2, 1);
+}
+
+.bar-view .grow { flex: 1; }
+
+/* 状态栏模式下的按钮：只留刷新/回卡片/隐藏三个，尺寸给到 22px。
+   在 24px 高的带子里塞四个 19px 按钮，图标细节会糊成一片，认不出来。 */
+.b-acts .ic { width: 22px; height: 22px; border-radius: 5px; color: #a4b3c1; }
+.b-acts .ic svg { width: 13px; height: 13px; stroke-width: 1.9; }
+.b-acts .ic:hover { color: #eaf2f9; }
+
+/* 提示条在矮窗口里会顶到边，压小一点 */
+.shell.bar-mode .toast { bottom: 1px; font-size: 10px; padding: 3px 9px; }
