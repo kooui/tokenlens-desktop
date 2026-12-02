@@ -338,7 +338,7 @@ tools/
   shot.cjs              挂件截图（开发用）
 references/pricing.json 牌价
 tests/smoke.mjs         离线自检
-docs/配额接口.md         各家额度接口调研笔记
+docs/quota-endpoints.zh-CN.md  各家额度接口调研笔记（中文）
 ```
 
 **入口为什么是 `main.cjs` 而不是 `.mjs`？** Electron 的 API 是 CJS 内置模块，在 ESM 入口里 `import 'electron'` 或 `createRequire()('electron')` 拿到的都是 npm 包导出的**字符串**（electron.exe 的路径），完全拿不到 `app` / `BrowserWindow`。已实测，所以入口固定 CJS，业务模块保持 ESM 用 `await import()` 加载。
