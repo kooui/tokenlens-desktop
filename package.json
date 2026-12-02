@@ -1,0 +1,48 @@
+{
+  "name": "tokenlens-desktop",
+  "version": "0.1.0",
+  "description": "本地优先的 AI 编码工具 Token 用量与订阅余量看板：零依赖、零上传、只看本机日志",
+  "type": "module",
+  "main": "app.mjs",
+  "bin": {
+    "tokenlens-desktop": "app.mjs"
+  },
+  "scripts": {
+    "start": "node app.mjs",
+    "dev": "node app.mjs --no-open",
+    "check": "node tests/smoke.mjs",
+    "shots": "python tests/shots.py"
+  },
+  "files": [
+    "app.mjs",
+    "src/",
+    "web/",
+    "references/",
+    "docs/",
+    "LICENSE",
+    "README.md"
+  ],
+  "keywords": [
+    "token-usage",
+    "llm",
+    "ai-coding",
+    "dashboard",
+    "local-first",
+    "privacy",
+    "quota",
+    "claude-code",
+    "zcode",
+    "workbuddy",
+    "zero-dependency"
+  ],
+  "engines": {
+    "node": ">=18.17"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/USERNAME/tokenlens-desktop.git"
+  },
+  "dependencies": {},
+  "devDependencies": {}
+}

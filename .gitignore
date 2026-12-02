@@ -1,0 +1,20 @@
+# 依赖（本项目刻意零依赖，这里只是防止误提交）
+node_modules/
+npm-debug.log*
+
+# 运行产物
+output/
+*.log
+tmp/
+.DS_Store
+Thumbs.db
+
+# 编辑器
+.vscode/
+.idea/
+*.swp
+
+# 本地配置与凭据 —— 永远不要提交
+config.json
+secrets.json
+.tokenlens*/

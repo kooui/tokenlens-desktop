@@ -1,0 +1,32 @@
+{
+  "_schema": "键为模型名或归一化名；值为每 1M tokens 的单价，币种见 _currency。留空表示未定价，只统计 Token 数。",
+  "_currency": "CNY",
+  "_source": "2026-12-01 联网检索各厂商官方定价页；仅为牌价估算，非真实账单。订阅制/中转渠道不适用。",
+  "_notes": {
+    "unit": "元 / 百万 tokens",
+    "cache_write": "厂商大多未单独公布缓存写入价，且本地日志 cache_write=0，统一置 0；若将来有真实 cache_write 需补官方价。",
+    "deepseek": "V4.1-Flash 峰谷定价，此处取闲时价（输入未命中 1 元、输出 4 元、缓存命中 0.02 元），高峰时段翻倍。",
+    "hy4-flash": "Hy4 flash 官方目录价输入 0.5、输出 2、缓存命中 0.02；free 指 WorkBuddy 限时免费活动，仍按目录价估算。",
+    "hy3": "混元 Hy3 官方价输入 1、输出 4、缓存命中 0.25。",
+    "glm-5.3-flash": "智谱标准价输入 0.8、输出 2.8、缓存命中 0.23（当前有限时五折，此处取标准价）。",
+    "estimated": "step-5 / minimax 的单价按公开渠道美元价近似换算（约 ¥2 / ¥4 每百万输出），输入按同类 Flash 估，仅供参考。"
+  },
+  "models": {
+    "hy4-flash-free": { "input": 0.5, "output": 2, "cache_read": 0.02, "cache_write": 0 },
+    "hy4-free": { "input": 0.5, "output": 2, "cache_read": 0.02, "cache_write": 0 },
+    "hy4-flash": { "input": 0.5, "output": 2, "cache_read": 0.02, "cache_write": 0 },
+    "hy4-preview": { "input": 6, "output": 18, "cache_read": 0.3, "cache_write": 0 },
+    "hy4": { "input": 6, "output": 18, "cache_read": 0.3, "cache_write": 0 },
+    "hy3": { "input": 1, "output": 4, "cache_read": 0.25, "cache_write": 0 },
+    "deepseek-v4.1-flash": { "input": 1, "output": 4, "cache_read": 0.02, "cache_write": 0 },
+    "deepseek-v4-flash": { "input": 1, "output": 4, "cache_read": 0.02, "cache_write": 0 },
+    "deepseek-v4.1-flash-1017": { "input": 1, "output": 4, "cache_read": 0.02, "cache_write": 0 },
+    "deepseek-v4-pro": { "input": 4, "output": 12, "cache_read": 0.1, "cache_write": 0 },
+    "glm-5.3-flash": { "input": 0.8, "output": 2.8, "cache_read": 0.23, "cache_write": 0 },
+    "glm-5.3": { "input": 8, "output": 28, "cache_read": 2, "cache_write": 0 },
+    "step-5-preview": { "input": 2, "output": 2.2, "cache_read": 0.5, "cache_write": 0 },
+    "step-5": { "input": 2, "output": 2.2, "cache_read": 0.5, "cache_write": 0 },
+    "minimax-m3.1-flash": { "input": 1, "output": 4, "cache_read": 0.25, "cache_write": 0 },
+    "minimax-m3": { "input": 2, "output": 8, "cache_read": 0.5, "cache_write": 0 }
+  }
+}
