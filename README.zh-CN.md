@@ -1,5 +1,8 @@
 # TokenLens Desktop
 
+[![check](https://github.com/kooui/tokenlens-desktop/actions/workflows/check.yml/badge.svg)](https://github.com/kooui/tokenlens-desktop/actions/workflows/check.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 [English](README.md) | **简体中文**
 
 **一个悬浮在桌面上的 Token 用量挂件。** 常驻屏幕角落，一眼看到今天烧了多少、套餐还剩多少。零上传，只读本机日志。

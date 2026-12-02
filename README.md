@@ -1,5 +1,9 @@
 # TokenLens Desktop
 
+[![check](https://github.com/kooui/tokenlens-desktop/actions/workflows/check.yml/badge.svg)](https://github.com/kooui/tokenlens-desktop/actions/workflows/check.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![platform: Windows](https://img.shields.io/badge/platform-Windows%2011-0078d6.svg)](#verified--not-verified)
+
 **A token-usage widget that lives on your desktop.** Always-on-top, always visible, one glance away.
 It reads your local AI coding tool logs and tells you what you burned today — and how much of your
 subscription is left. Nothing leaves your machine.
