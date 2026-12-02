@@ -46,7 +46,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/USERNAME/tokenlens-desktop.git"
+    "url": "git+https://github.com/kooui/tokenlens-desktop.git"
   },
   "build": {
     "appId": "com.tokenlens.desktop",
@@ -82,5 +82,12 @@
     "electron": "^45.5.0",
     "electron-builder": "^26.18.0"
   },
-  "author": "xiaolin"
+  "author": {
+    "name": "kooui",
+    "url": "https://github.com/kooui"
+  },
+  "homepage": "https://github.com/kooui/tokenlens-desktop#readme",
+  "bugs": {
+    "url": "https://github.com/kooui/tokenlens-desktop/issues"
+  }
 }

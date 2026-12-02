@@ -1,0 +1,35 @@
+name: check
+
+# 离线自检：不联网、不装依赖（tests/smoke.mjs 只 import src/ 下的 ESM 模块，
+# 用的是 Node 内置能力，连 Electron 都不需要）。
+# 这也顺带证明了一件事：采集内核确实是零依赖的。
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  offline-self-test:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: ['22']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      - name: Run offline assertions
+        run: node tests/smoke.mjs
+
+      - name: Syntax check every script
+        shell: bash
+        run: |
+          for f in app.mjs src/*.mjs src/core/*.mjs src/quota/*.mjs electron/*.cjs tools/*.cjs tools/*.mjs web/*.js tests/*.mjs; do
+            node --check "$f" || exit 1
+          done
