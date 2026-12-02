@@ -1,6 +1,7 @@
 # TokenLens Desktop
 
 [![check](https://github.com/kooui/tokenlens-desktop/actions/workflows/check.yml/badge.svg)](https://github.com/kooui/tokenlens-desktop/actions/workflows/check.yml)
+[![release](https://img.shields.io/github/v/release/kooui/tokenlens-desktop)](https://github.com/kooui/tokenlens-desktop/releases/latest)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![platform: Windows](https://img.shields.io/badge/platform-Windows%2011-0078d6.svg)](#verified--not-verified)
 
@@ -152,6 +153,12 @@ not "supported".
 > only misleads people.
 
 ## Quick start
+
+**Just want the app?** [**Download the latest portable build**](https://github.com/kooui/tokenlens-desktop/releases/latest)
+— one 105 MB `.exe`, no installer, **no Node required**. Windows 11 x64; unsigned, so SmartScreen
+warns once (*More info* → *Run anyway*).
+
+From source:
 
 ```bash
 git clone https://github.com/kooui/tokenlens-desktop.git

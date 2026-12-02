@@ -1,6 +1,7 @@
 # TokenLens Desktop
 
 [![check](https://github.com/kooui/tokenlens-desktop/actions/workflows/check.yml/badge.svg)](https://github.com/kooui/tokenlens-desktop/actions/workflows/check.yml)
+[![release](https://img.shields.io/github/v/release/kooui/tokenlens-desktop)](https://github.com/kooui/tokenlens-desktop/releases/latest)
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 [English](README.md) | **简体中文**
@@ -137,8 +138,14 @@ L2 探到「5 小时窗口已用 27%」，而本地这 5 小时记了 540 万 to
 
 ## 快速开始
 
+**只想用，不想编译？** [**下载最新免安装包**](https://github.com/kooui/tokenlens-desktop/releases/latest)
+—— 单个 105 MB 的 `.exe`，不用安装、**不需要装 Node**。Windows 11 x64；未签名，SmartScreen 会拦一次
+（「更多信息」→「仍要运行」）。
+
+从源码运行：
+
 ```bash
-git clone https://github.com/USERNAME/tokenlens-desktop.git
+git clone https://github.com/kooui/tokenlens-desktop.git
 cd tokenlens-desktop
 npm install     # 只装 Electron 一个依赖
 npm start
